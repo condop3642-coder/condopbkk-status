@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: sync-hide
@@ -69,9 +70,11 @@ jobs:
           PY
 
       - name: Commit and push if changed
+        id: commit
         run: |
           if git diff --quiet hide-codes.json; then
             echo "No changes to commit."
+            echo "committed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -79,3 +82,11 @@ jobs:
           git add hide-codes.json
           git commit -m "Sync public hidden listing codes"
           git push origin HEAD:main
+          echo "committed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Request GitHub Pages build (only if a commit was pushed)
+        if: steps.commit.outputs.committed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"
